@@ -5,6 +5,7 @@ import {
   serialize,
   today,
   current,
+  maxCatalogBytes,
 } from "./catalog.js";
 import { ownerId, api, load, publish } from "./remote.js";
 const el = (id) => document.getElementById(id),
@@ -49,21 +50,21 @@ for (const k of specNames) {
   l.append(i);
   el("fields").append(l);
 }
-function list() {
+function renderProductList() {
   el("rows").replaceChildren();
-  rows.forEach((p, i) => {
-    if (
-      !(p.id + " " + p.name).toLowerCase().includes(val("find").toLowerCase())
-    )
-      return;
-    const b = document.createElement("button"),
-      s = document.createElement("small");
-    b.textContent = p.name;
-    s.textContent = p.id + " · " + p.price + " ₽";
-    b.append(s);
-    b.classList.toggle("selected", at === i);
-    b.onclick = () => pick(i);
-    el("rows").append(b);
+  const query = val("find").toLowerCase();
+  rows.forEach((product, index) => {
+    const searchText = (product.id + " " + product.name).toLowerCase();
+    if (!searchText.includes(query)) return;
+
+    const button = document.createElement("button");
+    const details = document.createElement("small");
+    button.textContent = product.name;
+    details.textContent = product.id + " · " + product.price + " ₽";
+    button.append(details);
+    button.classList.toggle("selected", at === index);
+    button.onclick = () => pick(index);
+    el("rows").append(button);
   });
 }
 function photo(src) {
@@ -91,7 +92,7 @@ function pick(i, scroll = true) {
   photo(p.image || "");
   el("remove").hidden = i < 0;
   el("heading").textContent = i < 0 ? "Новый товар" : "Карточка товара";
-  list();
+  renderProductList();
   if (scroll) el("edit").scrollIntoView({ block: "center" });
 }
 async function enter(owner) {
@@ -106,9 +107,7 @@ async function enter(owner) {
     throw Error(
       "Этот аккаунт не является владельцем. Воспользуйся редактором сотрудника.",
     );
-  const data = await load(token);
-  rows = data.rows;
-  sha = data.sha;
+  ({ rows, sha } = await load(token));
   key = token;
   el("who").textContent = owner
     ? "Владелец · misaf1206-maker"
@@ -126,7 +125,7 @@ el("key").onkeydown = (e) => {
   if (e.key === "Enter") el("enter").click();
 };
 el("staff").onclick = () => run(() => enter(false));
-el("find").oninput = list;
+el("find").oninput = renderProductList;
 el("add").onclick = () => pick(-1);
 el("stock").onchange = date;
 el("edit").oninput = () => {
@@ -162,27 +161,28 @@ el("photo").onchange = () =>
     dirty = true;
     message("Фото готово. Сохрани карточку.");
   });
-function changed(next, i) {
+function saveDraft(next, selectedIndex) {
   const clean = validate(next);
-  if (new Blob([serialize(clean)]).size > 8000000)
+  if (new Blob([serialize(clean)]).size > maxCatalogBytes)
     throw Error("Каталог превышает 8 МБ. Уменьши фотографии.");
   rows = clean;
   pending = true;
   dirty = false;
   el("find").value = "";
-  pick(i, false);
+  pick(selectedIndex, false);
   message("Черновик изменён. Для сохранения на сайте опубликуй изменения.");
 }
 el("edit").onsubmit = (e) => {
   e.preventDefault();
   run(() => {
-    const p = {
+    const stock = val("stock");
+    const product = {
       id: val("sku"),
       name: val("name"),
       price: Number(val("price")),
       category: val("category"),
       sub: val("sub"),
-      stock: val("stock") === "" ? null : Number(val("stock")),
+      stock: stock === "" ? null : Number(stock),
       eta: val("eta"),
       checked: today(),
       description: val("description"),
@@ -190,9 +190,9 @@ el("edit").onsubmit = (e) => {
       image,
     };
     const next = rows.slice();
-    if (at < 0) next.unshift(p);
-    else next[at] = p;
-    changed(next, Math.max(at, 0));
+    if (at < 0) next.unshift(product);
+    else next[at] = product;
+    saveDraft(next, Math.max(at, 0));
   });
 };
 el("remove").onclick = () => {
@@ -200,7 +200,7 @@ el("remove").onclick = () => {
     at >= 0 &&
     confirm("Убрать " + rows[at].name + " из каталога после публикации?")
   )
-    changed(
+    saveDraft(
       rows.filter((_, i) => i !== at),
       rows.length > 1 ? 0 : -1,
     );
@@ -217,33 +217,33 @@ function download() {
 }
 el("download").onclick = () =>
   dirty ? message("Сначала сохрани карточку.", true) : download();
-el("publish").onclick = () =>
-  run(async () => {
-    if (dirty) throw Error("Сначала сохрани карточку в черновик.");
-    if (!pending) throw Error("Пока нет изменений.");
-    if (key) {
-      if (
-        !confirm(
-          "Опубликовать каталог для всех посетителей? Товаров: " + rows.length,
-        )
-      )
-        return;
-      message("Публикую…");
-      sha = await publish(key, sha, serialize(rows));
-      pending = false;
-      message("Сохранено в GitHub. Обнови витрину через несколько минут.");
-    } else {
-      if ((await load("")).sha !== sha)
-        throw Error(
-          "Каталог уже изменился. Скачай копию своих правок, обнови страницу и перенеси изменения вручную.",
-        );
-      download();
-      el("handoff").scrollIntoView({ block: "center" });
-      message(
-        "Файл подготовлен. Заверши публикацию на GitHub по инструкции ниже.",
-      );
-    }
-  });
+async function prepareStaffPublish() {
+  if ((await load("")).sha !== sha)
+    throw Error(
+      "Каталог уже изменился. Скачай копию своих правок, обнови страницу и перенеси изменения вручную.",
+    );
+  download();
+  el("handoff").scrollIntoView({ block: "center" });
+  message("Файл подготовлен. Заверши публикацию на GitHub по инструкции ниже.");
+}
+
+async function publishDraft() {
+  if (dirty) throw Error("Сначала сохрани карточку в черновик.");
+  if (!pending) throw Error("Пока нет изменений.");
+  if (!key) return prepareStaffPublish();
+
+  if (
+    !confirm(
+      "Опубликовать каталог для всех посетителей? Товаров: " + rows.length,
+    )
+  )
+    return;
+  message("Публикую…");
+  sha = await publish(key, sha, serialize(rows));
+  pending = false;
+  message("Сохранено в GitHub. Обнови витрину через несколько минут.");
+}
+el("publish").onclick = () => run(publishDraft);
 el("exit").onclick = () => {
   if (
     (dirty || pending) &&

@@ -1,8 +1,9 @@
-import { validate } from "./catalog.js";
+import { maxCatalogBytes, validate } from "./catalog.js";
 export const ownerId = 362806878;
 export const repo = "misaf1206-maker/ledsvet51-catalog";
 export const gh = "https://github.com/" + repo;
 const resource = "/repos/" + repo + "/contents/catalog.json";
+const mainCatalog = resource + "?ref=main";
 export async function api(path, key = "", init = {}, raw = false) {
   const r = await fetch("https://api.github.com" + path, {
     ...init,
@@ -31,37 +32,30 @@ export async function api(path, key = "", init = {}, raw = false) {
   return r.json();
 }
 export async function load(key) {
-  const meta = await api(resource + "?ref=main", key);
-  if (!meta.sha || meta.size > 8000000)
+  const meta = await api(mainCatalog, key);
+  if (!meta.sha || meta.size > maxCatalogBytes)
     throw Error("Не удалось прочитать каталог.");
   const blob =
     meta.encoding === "base64"
       ? meta
       : await api("/repos/" + repo + "/git/blobs/" + meta.sha, key);
-  return {
-    sha: meta.sha,
-    rows: validate(
-      JSON.parse(
-        new TextDecoder().decode(
-          Uint8Array.from(atob(blob.content), (x) => x.charCodeAt(0)),
-        ),
-      ),
-    ),
-  };
+  const bytes = Uint8Array.from(atob(blob.content), (char) => char.charCodeAt(0));
+  const rows = validate(JSON.parse(new TextDecoder().decode(bytes)));
+  return { sha: meta.sha, rows };
 }
 export async function publish(key, sha, data) {
   const bytes = new TextEncoder().encode(data);
-  if (bytes.length > 8000000) throw Error("Каталог превышает 8 МБ.");
-  let s = "";
+  if (bytes.length > maxCatalogBytes) throw Error("Каталог превышает 8 МБ.");
+  let binary = "";
   for (let i = 0; i < bytes.length; i += 8192)
-    s += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   const r = await api(resource, key, {
     method: "PUT",
     body: JSON.stringify({
       branch: "main",
       message: "Обновление каталога",
       sha,
-      content: btoa(s),
+      content: btoa(binary),
     }),
   });
   if (!r.content?.sha) throw Error("Проверь результат в GitHub.");
@@ -81,6 +75,6 @@ export async function storefront() {
     if (!r.ok) throw Error();
     return validate(await r.json());
   } catch {
-    return validate(await api(resource + "?ref=main", "", {}, true));
+    return validate(await api(mainCatalog, "", {}, true));
   }
 }

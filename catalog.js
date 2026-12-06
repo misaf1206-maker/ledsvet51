@@ -14,6 +14,7 @@ export const specNames = [
   "Размер",
   "Материал",
 ];
+export const maxCatalogBytes = 8000000;
 export const today = () =>
   new Date(Date.now() + 10800000).toISOString().slice(0, 10);
 const dateOK = (s) =>
