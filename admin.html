@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src https://misaf1206-maker.github.io/ledsvet51/; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src https://api.github.com; form-action 'none'; base-uri 'none'"
+    />
+    <title>Управление · LedSvet51</title>
+    <link rel="icon" href="favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <main>
+      <div class="bar">
+        <a href="./" class="logo"
+          ><img src="favicon.svg" alt="" />LEDSVET<b>51</b></a
+        ><a href="./">Открыть витрину</a>
+      </div>
+      <section id="login" class="box entry">
+        <h2>Управление магазином</h2>
+        <label
+          >Личный ключ владельца<input
+            id="key"
+            type="password"
+            autocomplete="off"
+            placeholder="github_pat_…"
+            spellcheck="false" /></label
+        ><button id="enter" class="cta">Войти владельцем</button>
+        <details>
+          <summary>Как получить ключ</summary>
+          <ol>
+            <li>
+              Открой
+              <a
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noreferrer"
+                >создание ключа GitHub</a
+              >. Укажи имя LedSvet51 и срок действия.
+            </li>
+            <li>
+              В Repository access выбери Only select repositories и только
+              <b>ledsvet51-catalog</b>.
+            </li>
+            <li>
+              В Permissions добавь Contents → Read and write. Остальные права не
+              нужны.
+            </li>
+            <li>
+              Нажми Generate token. Сохрани ключ в менеджере паролей. Никому его
+              не пересылай.
+            </li>
+          </ol>
+        </details>
+        <small
+          >Ключ хранится в памяти вкладки до выхода. Вводи его только на
+          misaf1206-maker.github.io/ledsvet51/admin.html.</small
+        >
+        <button id="staff" class="cta ghost">Редактор сотрудника</button
+        ><small
+          >Черновик доступен всем. Для публикации сотрудник входит в GitHub и
+          должен иметь доступ к каталогу.</small
+        >
+      </section>
+      <p role="status" id="message"></p>
+      <section id="desk" hidden>
+        <div class="bar">
+          <h2 id="who"></h2>
+          <button id="exit">Выйти</button>
+        </div>
+        <nav id="owner" hidden>
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href="https://github.dev/misaf1206-maker/ledsvet51"
+            >Редактировать код</a
+          ><a
+            target="_blank"
+            rel="noreferrer"
+            href="https://github.com/misaf1206-maker/ledsvet51-catalog/settings/access"
+            >Пригласить сотрудника</a
+          >
+        </nav>
+        <div class="bar">
+          <button id="add" class="cta ghost">Добавить товар</button
+          ><button id="publish" class="cta">Опубликовать</button
+          ><button id="download">Скачать копию</button
+          ><a
+            target="_blank"
+            rel="noreferrer"
+            href="https://github.com/misaf1206-maker/ledsvet51-catalog/commits/main/"
+            >История каталога</a
+          >
+        </div>
+        <div id="handoff" hidden class="box">
+          <h3>Публикация через GitHub</h3>
+          <ol>
+            <li>Скачай файл кнопкой «Подготовить публикацию».</li>
+            <li>
+              <a
+                href="https://github.com/misaf1206-maker/ledsvet51-catalog/upload/main"
+                target="_blank"
+                rel="noreferrer"
+                >Открой загрузку в GitHub</a
+              >
+              под своим аккаунтом.
+            </li>
+            <li>
+              Перетащи туда скачанный файл. Имя должно быть ровно
+              <b>catalog.json</b>, без номера в скобках.
+            </li>
+            <li>
+              Выбери прямую запись в main и нажми Commit changes. После
+              публикации заново открой редактор.
+            </li>
+          </ol>
+          <small
+            >Файл заменяет каталог целиком. Публикуйте по очереди, чтобы не
+            потерять чужие правки.</small
+          >
+        </div>
+        <div class="editor">
+          <div class="box sidebar">
+            <input
+              id="find"
+              type="search"
+              placeholder="Название или артикул"
+              aria-label="Поиск товаров"
+            />
+            <div id="rows"></div>
+          </div>
+          <form id="edit" class="box entry" autocomplete="off">
+            <h2 id="heading"></h2>
+            <div class="bar">
+              <img id="preview" alt="Фото товара" />
+              <div>
+                <label
+                  >Фото товара<input
+                    id="photo"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp" /></label
+                ><small
+                  >JPG, PNG или WebP до 12 МБ. Сжатие автоматическое.</small
+                ><button type="button" id="clear">Убрать фото</button>
+              </div>
+            </div>
+            <label>Название<input id="name" required maxlength="140" /></label>
+            <div class="pair">
+              <label>Артикул<input id="sku" required maxlength="50" /></label
+              ><label
+                >Цена, ₽<input
+                  type="number"
+                  id="price"
+                  min="1"
+                  max="99999999"
+                  required
+              /></label>
+              <label>Категория<select id="category"></select></label
+              ><label>Тип товара<input id="sub" maxlength="80" /></label>
+              <label
+                >Наличие<select id="stock">
+                  <option value="">Уточняйте наличие</option>
+                  <option value="1">В наличии</option>
+                  <option value="0">Нет в наличии</option>
+                </select></label
+              ><label>Ожидаемая дата<input type="date" id="eta" /></label>
+            </div>
+            <small
+              >Сохраняя карточку, ты подтверждаешь наличие на 7 дней. Затем
+              статус автоматически сменится на «Уточняйте наличие».</small
+            >
+            <label
+              >Описание<textarea
+                id="description"
+                rows="3"
+                maxlength="1800"
+              ></textarea>
+            </label>
+            <details>
+              <summary>Характеристики</summary>
+              <div class="pair" id="fields"></div>
+            </details>
+            <div class="bar">
+              <button class="cta">Сохранить в черновик</button
+              ><button type="button" id="remove">Удалить товар</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="admin.js"></script>
+  </body>
+</html>
